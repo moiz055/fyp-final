@@ -1,0 +1,10 @@
+# If this file is missing, gcloud falls back to .gitignore.
+# Keep backend deploys small and deterministic.
+node_modules
+npm-debug.log
+.env
+.env.*
+coverage
+.git
+.gitignore
+README.md
