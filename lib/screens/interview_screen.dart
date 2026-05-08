@@ -1,5 +1,11 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:camera/camera.dart';
 import '../controllers/interview_controller.dart';
+import '../services/emotion_detection_service.dart';
+import '../services/emotion_firestore_service.dart';
+import '../services/nlp_evaluation_service.dart';
 import 'result_screen.dart'; // Import the new ResultScreen
 
 class InterviewScreen extends StatefulWidget {
@@ -15,8 +21,91 @@ class _InterviewScreenState extends State<InterviewScreen> {
   final TextEditingController _answerController = TextEditingController();
   bool _isSubmitting = false;
 
+  CameraController? _cameraController;
+  Timer? _frameTimer;
+  bool _isProcessingFrame = false;
+  int _frameIndex = 0;
+
+  final EmotionDetectionService _emotionService = EmotionDetectionService();
+  final EmotionFirestoreService _emotionFirestore = EmotionFirestoreService();
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeCamera();
+  }
+
+  Future<void> _initializeCamera() async {
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) return;
+
+      // Prefer front camera
+      final frontCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.front,
+        orElse: () => cameras.first,
+      );
+
+      _cameraController = CameraController(
+        frontCamera,
+        ResolutionPreset.medium,
+        enableAudio: false,
+      );
+
+      await _cameraController!.initialize();
+
+      if (!mounted) return;
+      setState(() {});
+
+      // Start taking frames every 3 seconds
+      _frameTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+        _captureAndProcessFrame();
+      });
+    } catch (e) {
+      print("Camera initialization failed: $e");
+    }
+  }
+
+  Future<void> _captureAndProcessFrame() async {
+    if (!mounted || _cameraController == null || !_cameraController!.value.isInitialized) return;
+    if (_isProcessingFrame) return; // Prevent multiple simultaneous uploads
+    if (widget.controller.currentSessionId == null) return; // Session not started yet
+
+    _isProcessingFrame = true;
+    _frameIndex++;
+    
+    try {
+      final XFile imageFile = await _cameraController!.takePicture();
+      // Note: XFile from camera plugin is usually saved as JPEG anyway.
+
+      // Send to FastAPI
+      final prediction = await _emotionService.processFrame(
+        frameFile: File(imageFile.path),
+        sessionId: widget.controller.currentSessionId!,
+        frameIndex: _frameIndex,
+      );
+
+      // Save to Firestore
+      await _emotionFirestore.saveFramePrediction(
+        widget.controller.currentSessionId!,
+        'frame_$_frameIndex',
+        prediction,
+        questionIndex: widget.controller.currentIndex,
+        interviewPosition: widget.controller.selectedPosition,
+      );
+    } catch (e) {
+      print('Error capturing/sending frame: $e');
+    } finally {
+      if (mounted) {
+        _isProcessingFrame = false;
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _frameTimer?.cancel();
+    _cameraController?.dispose();
     _answerController.dispose();
     super.dispose();
   }
@@ -75,7 +164,18 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
       // If this was the last question, complete interview and navigate to results
       if (isLastQuestion) {
+        // Aggregate emotion summary before completing the session
+        final sessId = widget.controller.currentSessionId;
+        if (sessId != null) {
+          await _emotionFirestore.aggregateAndSaveSummary(sessId);
+        }
+
         await widget.controller.completeInterview();
+        
+        // Call NLP function to batch process answers asynchronously
+        if (sessId != null) {
+          NlpEvaluationService.evaluateInterview(sessId); // fire and forget
+        }
         
         if (mounted) {
           // Calculate result stats
@@ -122,9 +222,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
                 skipped: skipped,
                 wrong: wrong,
                 total: total,
-                confidence: confidence,
                 accuracy: accuracy,
                 relevance: relevance,
+                sessionId: widget.controller.currentSessionId,
                 onRestart: () {
                   // Pop all the way back to start a new interview
                   Navigator.of(context).popUntil((route) => route.isFirst);
@@ -200,12 +300,14 @@ class _InterviewScreenState extends State<InterviewScreen> {
           ),
         ),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header with progress
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header with progress
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -391,9 +493,36 @@ class _InterviewScreenState extends State<InterviewScreen> {
                 ),
               ],
             ),
-          ),
-        ),
+          ), // End Padding
+          if (_cameraController != null && _cameraController!.value.isInitialized)
+            Positioned(
+              top: 60,
+              right: 24,
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.1),
+                      blurRadius: 8,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 110,
+                    height: 150,
+                    child: CameraPreview(_cameraController!),
+                  ),
+                ),
+              ),
+            ),
+        ], // End Stack children
       ),
-    );
+    ),
+  ),
+);
   }
 }
