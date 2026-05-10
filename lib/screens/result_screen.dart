@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/interview_result_service.dart';
 import '../models/interview_final_result.dart';
+import '../theme/app_theme.dart';
+import '../widgets/gradient_background.dart';
 
 class ResultScreen extends StatefulWidget {
   final int correct;
@@ -92,18 +94,19 @@ class _ResultScreenState extends State<ResultScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9F9FB),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios, color: Colors.black87),
+          icon: const Icon(Icons.arrow_back_ios, color: AppColors.textPrimary),
           onPressed: widget.onBackHome,
         ),
-        title: const Text('Interview Result', style: TextStyle(color: Colors.black87)),
+        title: const Text('Interview Result', style: TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.bold)),
         centerTitle: true,
       ),
-      body: isLoading
+      extendBodyBehindAppBar: true,
+      body: GradientBackground(
+        child: isLoading
           ? const Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -160,6 +163,7 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
               ),
             ),
+      ),
     );
   }
 

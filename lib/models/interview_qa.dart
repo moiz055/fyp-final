@@ -30,6 +30,17 @@ class InterviewQA {
     );
   }
 
+  /// Factory constructor to create InterviewQA from a JSON map
+  factory InterviewQA.fromJson(Map<String, dynamic> json) {
+    return InterviewQA(
+      id: json['id'] ?? DateTime.now().millisecondsSinceEpoch % 1000000,
+      category: json['category']?.toString() ?? 'Technical',
+      question: json['questionText']?.toString() ?? json['question']?.toString() ?? '',
+      answer: json['correctAnswer']?.toString() ?? json['answer']?.toString() ?? '',
+      difficulty: json['difficulty']?.toString() ?? 'Medium',
+    );
+  }
+
   /// Convert to JSON map (useful for debugging or storage)
   Map<String, dynamic> toJson() {
     return {

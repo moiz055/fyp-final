@@ -6,7 +6,13 @@ import '../controllers/interview_controller.dart';
 import '../services/emotion_detection_service.dart';
 import '../services/emotion_firestore_service.dart';
 import '../services/nlp_evaluation_service.dart';
+import '../services/question_tts_service.dart';
+import '../services/interview_stt_service.dart';
 import 'result_screen.dart'; // Import the new ResultScreen
+import '../theme/app_theme.dart';
+import '../widgets/gradient_background.dart';
+import '../widgets/app_card.dart';
+import '../widgets/primary_gradient_button.dart';
 
 class InterviewScreen extends StatefulWidget {
   final InterviewController controller;
@@ -29,10 +35,90 @@ class _InterviewScreenState extends State<InterviewScreen> {
   final EmotionDetectionService _emotionService = EmotionDetectionService();
   final EmotionFirestoreService _emotionFirestore = EmotionFirestoreService();
 
+  final QuestionTtsService _ttsService = QuestionTtsService();
+  final InterviewSttService _sttService = InterviewSttService();
+  
+  Timer? _answerTimer;
+  int _remainingSeconds = 60;
+  bool _isTimerRunning = false;
+
   @override
   void initState() {
     super.initState();
     _initializeCamera();
+    _initializeServices();
+  }
+
+  Future<void> _initializeServices() async {
+    await _ttsService.initialize();
+    await _sttService.initialize();
+    _handleQuestionStart();
+  }
+
+  Future<void> _handleQuestionStart() async {
+    final currentQuestion = widget.controller.currentQuestion;
+    if (currentQuestion == null) return;
+
+    // 1. Stop previous
+    await _ttsService.stop();
+    await _sttService.stopListening();
+    _answerTimer?.cancel();
+    
+    if (mounted) {
+      setState(() {
+        _answerController.clear();
+        _remainingSeconds = 60;
+        _isTimerRunning = false;
+      });
+    }
+
+    // 5. Speak question
+    if (mounted) setState(() {});
+    await _ttsService.speakQuestion(currentQuestion.question);
+    
+    if (!mounted) return;
+    setState(() {});
+
+    // 6. After TTS, start timer and STT
+    _startTimer();
+    
+    await _sttService.startListening((text) {
+      if (mounted) {
+        setState(() {
+          _answerController.text = text;
+        });
+      }
+    });
+    if (mounted) setState(() {});
+  }
+
+  void _startTimer() {
+    _answerTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _remainingSeconds = 60;
+        _isTimerRunning = true;
+      });
+    }
+    
+    _answerTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      
+      if (_remainingSeconds > 0) {
+        setState(() {
+          _remainingSeconds--;
+        });
+      } else {
+        timer.cancel();
+        await _sttService.stopListening();
+        if (!_isSubmitting) {
+          await _submitAnswer();
+        }
+      }
+    });
   }
 
   Future<void> _initializeCamera() async {
@@ -104,6 +190,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
 
   @override
   void dispose() {
+    _answerTimer?.cancel();
+    _ttsService.dispose();
+    _sttService.dispose();
     _frameTimer?.cancel();
     _cameraController?.dispose();
     _answerController.dispose();
@@ -111,6 +200,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
   }
 
   Future<void> _submitAnswer() async {
+    await _sttService.stopListening();
+    _answerTimer?.cancel();
+
     if (_answerController.text.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -239,8 +331,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
       } else {
         // Move to next question
         widget.controller.nextQuestion();
-        _answerController.clear();
+        // _answerController.clear(); // handled in _handleQuestionStart
         setState(() {});
+        _handleQuestionStart();
       }
     } catch (e) {
       if (mounted) {
@@ -265,20 +358,9 @@ class _InterviewScreenState extends State<InterviewScreen> {
     
     // If no current question, show loading
     if (currentQuestion == null) {
-      return Scaffold(
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFF5F7FA),
-                Color(0xFFE8EEF7),
-                Color(0xFFF0F4FF),
-              ],
-            ),
-          ),
-          child: const Center(child: CircularProgressIndicator()),
+      return const Scaffold(
+        body: GradientBackground(
+          child: Center(child: CircularProgressIndicator()),
         ),
       );
     }
@@ -287,18 +369,7 @@ class _InterviewScreenState extends State<InterviewScreen> {
     final total = widget.controller.selectedQuestions.length;
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFF5F7FA),
-              Color(0xFFE8EEF7),
-              Color(0xFFF0F4FF),
-            ],
-          ),
-        ),
+      body: GradientBackground(
         child: SafeArea(
           child: Stack(
             children: [
@@ -371,7 +442,62 @@ class _InterviewScreenState extends State<InterviewScreen> {
                   minHeight: 8,
                   borderRadius: BorderRadius.circular(4),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
+
+                // TTS and Timer Row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    // Speaking indicator
+                    Row(
+                      children: [
+                        Icon(
+                          _ttsService.isSpeaking ? Icons.volume_up : Icons.volume_off,
+                          color: _ttsService.isSpeaking ? Colors.blue : Colors.grey,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _ttsService.isSpeaking ? "Speaking..." : "Ready",
+                          style: TextStyle(
+                            color: _ttsService.isSpeaking ? Colors.blue : Colors.grey,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    // Timer display
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: _remainingSeconds <= 10 ? Colors.red.withOpacity(0.1) : Colors.blue.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _remainingSeconds <= 10 ? Colors.red : Colors.blue,
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.timer,
+                            size: 16,
+                            color: _remainingSeconds <= 10 ? Colors.red : Colors.blue,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            "00:${_remainingSeconds.toString().padLeft(2, '0')}",
+                            style: TextStyle(
+                              color: _remainingSeconds <= 10 ? Colors.red : Colors.blue,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
 
                 // Question card
                 Expanded(
@@ -410,13 +536,40 @@ class _InterviewScreenState extends State<InterviewScreen> {
                         const SizedBox(height: 32),
 
                         // Answer input field
-                        const Text(
-                          'Your Answer',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF0A0F2E),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              _sttService.isListening ? 'Listening...' : 'Your Answer',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: _sttService.isListening ? Colors.red : const Color(0xFF0A0F2E),
+                              ),
+                            ),
+                            IconButton(
+                              icon: Icon(
+                                _sttService.isListening ? Icons.mic : Icons.mic_none,
+                                color: _sttService.isListening ? Colors.red : Colors.grey,
+                              ),
+                              onPressed: () async {
+                                if (_sttService.isListening) {
+                                  await _sttService.stopListening();
+                                  setState(() {});
+                                } else {
+                                  if (_ttsService.isSpeaking) return; // Prevent listening while speaking
+                                  await _sttService.startListening((text) {
+                                    if (mounted) {
+                                      setState(() {
+                                        _answerController.text = text;
+                                      });
+                                    }
+                                  });
+                                  setState(() {});
+                                }
+                              },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
                         Container(

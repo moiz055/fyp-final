@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../models/interview_qa.dart';
 import '../models/gemini_eval_result.dart';
@@ -53,48 +54,28 @@ class InterviewController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Load all questions from CSV
-      final allQuestions = await QuestionsRepository.instance.loadAll();
-
-      if (allQuestions.isEmpty) {
-        error = 'No questions available in dataset';
-        isLoadingQuestions = false;
-        notifyListeners();
-        return false;
-      }
-
       // Determine question count based on difficulty
       int questionCount;
       if (selectedDifficulty == 'Easy') {
-        questionCount = 3 + (allQuestions.length > 100 ? 2 : 0); // 3-5
+        questionCount = 3;
       } else if (selectedDifficulty == 'Medium') {
-        questionCount = 6 + (allQuestions.length > 200 ? 1 : 0); // 6-7
+        questionCount = 5;
       } else {
-        // Hard: Let Gemini decide between 8-12
         questionCount = await GeminiService.instance.pickHardQuestionCount();
       }
 
-      // Filter by difficulty
-      final filtered = QuestionsRepository.instance.filterByDifficulty(
-        allQuestions,
-        selectedDifficulty!,
+      debugPrint('🤖 Generating questions via Gemini for $selectedPosition...');
+      final jsonStr = await GeminiService.instance.generateQuestions(
+        position: selectedPosition!,
+        difficulty: selectedDifficulty!,
+        count: questionCount,
       );
 
-      if (filtered.isEmpty) {
-        error = 'No questions found for ${selectedDifficulty} difficulty';
-        isLoadingQuestions = false;
-        notifyListeners();
-        return false;
-      }
-
-      // Sample random unique questions
-      selectedQuestions = QuestionsRepository.instance.sampleRandomUnique(
-        filtered,
-        questionCount,
-      );
+      final List<dynamic> jsonList = jsonDecode(jsonStr);
+      selectedQuestions = jsonList.map((json) => InterviewQA.fromJson(json)).toList();
 
       if (selectedQuestions.isEmpty) {
-        error = 'Failed to select questions';
+        error = 'Failed to generate questions';
         isLoadingQuestions = false;
         notifyListeners();
         return false;

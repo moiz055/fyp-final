@@ -20,7 +20,7 @@ class GeminiService {
   static final GeminiService instance = GeminiService._();
 
   // TODO: Replace with your actual Gemini API key or load from environment
-  static const String _apiKey = 'YOUR_GEMINI_API_KEY';
+  static const String _apiKey = '[GCP_API_KEY]';//api key
 
   late final GenerativeModel _model;
   bool _initialized = false;
@@ -236,6 +236,37 @@ Rules:
 
       // Fallback if no JSON found
       throw Exception('Failed to parse Gemini response');
+    });
+  }
+
+  /// Generate dynamic questions based on selected position
+  Future<String> generateQuestions({
+    required String position,
+    required String difficulty,
+    int count = 5,
+  }) async {
+    initialize();
+
+    final prompt = '''
+Generate $count interview questions only for the selected position: $position.
+Difficulty level: $difficulty.
+Do not include unrelated questions (e.g., if mobile, no web questions).
+Return ONLY valid JSON using this exact schema:
+[
+  {
+    "questionText": "Question here?",
+    "correctAnswer": "Detailed correct answer here.",
+    "category": "Technical",
+    "difficulty": "$difficulty"
+  }
+]
+No markdown formatting like ```json.
+No extra text.
+''';
+
+    return await _retry<String>(() async {
+      final response = await _model.generateContent([Content.text(prompt)]);
+      return response.text?.trim() ?? '';
     });
   }
 }

@@ -1,301 +1,217 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../services/auth_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/gradient_background.dart';
+import '../../widgets/app_card.dart';
+import '../../widgets/state_views.dart';
+import '../../../screens/result_screen.dart';
 
 class RecentInterviewScreen extends StatelessWidget {
   const RecentInterviewScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFFF5F7FA),
-              Color(0xFFE8EEF7),
-              Color(0xFFF0F4FF),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-            // Header Section
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back),
-                    color: const Color(0xFF0A0F2E),
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-                  ),
-                  const Expanded(
-                    child: Text(
-                      'Recent Interviews',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF0A0F2E),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
+    final userId = AuthService.instance.currentUser?.uid;
 
-            // Content
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                children: [
-                  const InterviewCard(
-                    position: 'Flutter Developer',
-                    difficulty: 'Medium',
-                    date: 'Dec 17, 2025',
-                    score: 75,
-                    questionsAnswered: '7/10',
-                    duration: '6 min',
-                  ),
-                  const SizedBox(height: 16),
-                  const InterviewCard(
-                    position: 'Soft wareEngineer',
-                    difficulty: 'Hard',
-                    date: 'Dec 15, 2025',
-                    score: 92,
-                    questionsAnswered: '19/20',
-                    duration: '10 min',
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        ),
-      ),
-    );
-  }
-}
-
-class InterviewCard extends StatelessWidget {
-  final String position;
-  final String difficulty;
-  final String date;
-  final int score;
-  final String questionsAnswered;
-  final String duration;
-
-  const InterviewCard({
-    super.key,
-    required this.position,
-    required this.difficulty,
-    required this.date,
-    required this.score,
-    required this.questionsAnswered,
-    required this.duration,
-  });
-
-  Color _getDifficultyColor() {
-    switch (difficulty.toLowerCase()) {
-      case 'easy':
-        return Colors.green;
-      case 'medium':
-        return Colors.orange;
-      case 'hard':
-        return Colors.red;
-      default:
-        return Colors.grey;
-    }
-  }
-
-  Color _getScoreColor() {
-    if (score >= 80) {
-      return Colors.green;
-    } else if (score >= 60) {
-      return Colors.orange;
-    } else {
-      return Colors.red;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Colors.grey[300]!,
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withOpacity(0.1),
-            spreadRadius: 1,
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () {
-            // Navigate to detailed view or results
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text('View details for $position interview'),
-              ),
-            );
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    return GradientBackground(
+      child: Column(
+        children: [
+          // Header Section
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Row(
               children: [
-                // Header Row
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        position,
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0A0F2E),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _getDifficultyColor().withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: _getDifficultyColor(),
-                          width: 1,
-                        ),
-                      ),
-                      child: Text(
-                        difficulty,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: _getDifficultyColor(),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Date
-                Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_today,
-                      size: 14,
-                      color: Colors.grey[600],
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      date,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Stats Row
-                Row(
-                  children: [
-                    // Score
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: _getScoreColor().withOpacity(0.1),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Center(
-                              child: Text(
-                                '$score',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w700,
-                                  color: _getScoreColor(),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Score',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF0A0F2E),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Questions
-                    Expanded(
-                      child: Text(
-                        questionsAnswered,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF0A0F2E),
-                        ),
-                      ),
-                    ),
-
-                    // Duration
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.access_time,
-                            size: 18,
-                            color: Colors.grey[700],
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            duration,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF0A0F2E),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                const Icon(Icons.history, color: AppColors.primaryBlue, size: 32),
+                const SizedBox(width: 16),
+                const Text(
+                  'Recent Interviews',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textPrimary,
+                  ),
                 ),
               ],
             ),
           ),
-        ),
+          
+          Expanded(
+            child: userId == null
+                ? const EmptyStateView(message: 'Please login to view recent interviews', icon: Icons.person_off)
+                : StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('interview_sessions')
+                        .where('userId', isEqualTo: userId)
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, snapshot) {
+                      if (snapshot.hasError) {
+                        return ErrorStateView(
+                          error: 'Error loading interviews: ${snapshot.error}',
+                          onRetry: () {},
+                        );
+                      }
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const LoadingView(message: 'Loading interviews...');
+                      }
+
+                      final docs = snapshot.data?.docs ?? [];
+                      if (docs.isEmpty) {
+                        return const EmptyStateView(
+                          message: 'No recent interviews found.\nStart your first interview today!',
+                          icon: Icons.inbox_outlined,
+                        );
+                      }
+
+                      return ListView.separated(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+                        itemCount: docs.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 16),
+                        itemBuilder: (context, index) {
+                          final data = docs[index].data() as Map<String, dynamic>;
+                          final sessionId = docs[index].id;
+                          return _buildInterviewCard(context, data, sessionId);
+                        },
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildInterviewCard(BuildContext context, Map<String, dynamic> data, String sessionId) {
+    final position = data['position'] as String? ?? 'Unknown Position';
+    final difficulty = data['difficulty'] as String? ?? 'Unknown';
+    final status = data['status'] as String? ?? 'unknown';
+    final score = (data['overallScore'] as num?)?.toInt();
+    final attempted = data['attemptedQuestions'] as int?;
+    final total = data['totalQuestions'] as int?;
+    
+    // Format Date without intl
+    String dateStr = 'Unknown date';
+    final createdAt = data['createdAt'];
+    if (createdAt is Timestamp) {
+      final dt = createdAt.toDate();
+      final months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      dateStr = '${months[dt.month - 1]} ${dt.day}, ${dt.year}';
+    }
+
+    // Determine colors
+    Color difficultyColor = AppColors.primaryBlue;
+    if (difficulty.toLowerCase() == 'easy') difficultyColor = AppColors.success;
+    if (difficulty.toLowerCase() == 'medium') difficultyColor = AppColors.warning;
+    if (difficulty.toLowerCase() == 'hard') difficultyColor = AppColors.error;
+
+    Color scoreColor = Colors.grey;
+    if (score != null) {
+      if (score >= 80) scoreColor = AppColors.success;
+      else if (score >= 60) scoreColor = AppColors.warning;
+      else scoreColor = AppColors.error;
+    }
+
+    return AppCard(
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ResultScreen(
+            sessionId: sessionId,
+            correct: 0,
+            skipped: 0,
+            wrong: 0,
+            total: total ?? 0,
+            accuracy: 0,
+            relevance: 0,
+            onRestart: () => Navigator.of(context).pop(),
+            onBackHome: () => Navigator.of(context).pop(),
+          )),
+        );
+      },
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  position,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textPrimary),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: difficultyColor.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: difficultyColor.withOpacity(0.5)),
+                ),
+                child: Text(
+                  difficulty,
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: difficultyColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(Icons.calendar_today, size: 14, color: AppColors.textSecondary),
+              const SizedBox(width: 6),
+              Text(dateStr, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13)),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: status == 'completed' ? AppColors.success.withOpacity(0.1) : Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  status.toUpperCase(),
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    color: status == 'completed' ? AppColors.success : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (status == 'completed') ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Divider(height: 1),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildStat('Score', '${score ?? '-'}%', scoreColor),
+                _buildStat('Questions', '${attempted ?? '-'}/${total ?? '-'}', AppColors.textPrimary),
+                _buildStat('Result', data['performanceLabel'] ?? 'Pending', AppColors.textPrimary),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStat(String label, String value, Color valueColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+        const SizedBox(height: 4),
+        Text(
+          value,
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: valueColor),
+        ),
+      ],
     );
   }
 }

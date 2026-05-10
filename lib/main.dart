@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
+import 'theme/app_theme.dart';
 
 import 'Front-End/Starting Screens/OnboardingScreen.dart';
 import 'Front-End/Starting Screens/WelcomeScreen.dart';
@@ -43,10 +44,8 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'project',
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-      ),
+      title: 'AI Interview Assistant',
+      theme: AppTheme.getTheme(),
       home: seenOnboarding ? const AuthGate() : const OnboardingScreen(),
       routes: {
         '/welcome': (_) => const WelcomeScreen(), 

@@ -18,7 +18,7 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 
-const geminiApiKey = defineSecret("api key for Gemini models");
+const geminiApiKey = defineSecret("[GCP_API_KEY]");
 
 setGlobalOptions({
   region: "us-central1",
